@@ -7,11 +7,16 @@ cd /d "%~dp0"
 set PY=python
 py -3.11 -c "print(1)" >nul 2>nul && set PY=py -3.11
 
-if not exist ".venv\Scripts\python.exe" (
+if exist ".venv\Scripts\python.exe" (
+  set "VENV_PY=%CD%\.venv\Scripts\python.exe"
+) else if exist "..\.venv\Scripts\python.exe" (
+  rem Reuse the full project's environment instead of downloading duplicate packages.
+  set "VENV_PY=%CD%\..\.venv\Scripts\python.exe"
+) else (
   echo [1/4] Creating virtual environment...
   %PY% -m venv .venv || goto fail
+  set "VENV_PY=%CD%\.venv\Scripts\python.exe"
 )
-set "VENV_PY=%CD%\.venv\Scripts\python.exe"
 
 echo [2/4] Installing packages...
 "%VENV_PY%" -m pip install -r requirements.txt || goto fail

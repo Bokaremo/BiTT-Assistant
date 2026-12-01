@@ -54,6 +54,25 @@ def test_api_requires_token_and_local_host(env):
     assert client.get("/api/state", headers=H).status_code == 200
 
 
+def test_protection_lock_does_not_require_app_password(env, monkeypatch):
+    from biit import protection
+
+    client, _ = env
+    calls = []
+    monkeypatch.setattr(protection, "protect", lambda *args: calls.append(args) or {"id": "saved"})
+
+    accepted = client.post("/api/protection/lock", headers=H,
+                           json={"folder": "C:/temp", "scope": "current"})
+    assert accepted.status_code == 200
+    assert len(calls) == 1
+
+
+def test_protection_app_password_endpoint_removed(env):
+    client, _ = env
+    response = client.post("/api/protection/password/verify", headers=H, json={"password": "unused"})
+    assert response.status_code == 404
+
+
 def test_index_injects_token(env):
     client, _ = env
     r = client.get("/")

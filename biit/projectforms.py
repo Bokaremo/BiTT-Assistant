@@ -49,6 +49,24 @@ def load_customization() -> dict:
     return clean
 
 
+def project_names(semester: int, customization: dict | None = None) -> list[str]:
+    """Return the visible project names for the selected semester."""
+    if semester not in (1, 2):
+        raise ValueError("الفصل الدراسي غير صالح.")
+    customization = customization or load_customization()
+    topic_index = (semester - 1) * 2
+    workbook = load_workbook(_template_path(semester), read_only=True, data_only=True)
+    try:
+        names = []
+        for offset, sheet_name in enumerate(("المشروع الأول", "المشروع الثاني"), 1):
+            custom_name = str(customization.get(f"project_form_topic_{topic_index + offset}") or "").strip()
+            template_name = str(workbook[sheet_name]["D3"].value or "").strip()
+            names.append(custom_name or template_name or sheet_name)
+        return names
+    finally:
+        workbook.close()
+
+
 def validate_customization(data: dict) -> tuple[dict, dict]:
     clean, errors = default_customization(), {}
     for key in ("project_form_topic_1", "project_form_topic_2",

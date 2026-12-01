@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import APP_NAME, __version__, config, naming
@@ -37,6 +37,7 @@ def create_app(
     runtime: dict | None = None,
     drive_provider: Callable[[], list[dict]] = list_drives,
     on_shutdown: Callable[[], None] | None = None,
+    owner_mode: bool = False,
 ) -> FastAPI:
     runtime = runtime if runtime is not None else {"mode": "browser"}
     app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None, openapi_url=None)
@@ -60,7 +61,51 @@ def create_app(
     @app.get("/", response_class=HTMLResponse)
     def index():
         html = (web / "index.html").read_text(encoding="utf-8")
-        return html.replace("{{TOKEN}}", token).replace("{{VERSION}}", __version__)
+        return (html.replace("{{TOKEN}}", token)
+                .replace("{{VERSION}}", __version__)
+                .replace("{{OWNER_MODE}}", "1" if owner_mode else "0")
+                .replace("{{OWNER_NAV}}", '<button class="nav-item" data-view="ownerFiles"><i data-icon="folder-plus"></i><span>إدراج ملفات محددة</span></button>' if owner_mode else "")
+                .replace("{{OWNER_SCRIPT}}", '<script src="/owner.js"></script>' if owner_mode else ""))
+
+    if owner_mode:
+        from . import fileinsertion
+
+        @app.get("/owner.js")
+        def owner_script():
+            base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+            return FileResponse(base / "biit" / "owner_web" / "owner.js",
+                                media_type="application/javascript")
+
+        @app.get("/api/owner/files/state")
+        def owner_files_state():
+            return {"sections": [
+                {"grade": s["grade"], "label": s["label"],
+                 "students": [{"name": st["name"], "index": i}
+                              for i, st in enumerate(s.get("students", []))]}
+                for s in load_sections() if s.get("students")
+            ]}
+
+        @app.post("/api/owner/files/preview")
+        def owner_files_preview(data: dict = Body(...)):
+            try:
+                return fileinsertion.preview(
+                    str(data.get("source") or ""), int(data.get("grade")),
+                    str(data.get("label") or ""), str(data.get("target") or ""))
+            except (OSError, TypeError, ValueError) as exc:
+                raise HTTPException(422, str(exc))
+
+        @app.post("/api/owner/files/execute")
+        def owner_files_execute(data: dict = Body(...)):
+            assignments = data.get("assignments")
+            if not isinstance(assignments, list):
+                raise HTTPException(422, "راجع مطابقة الملفات مع الطلبة.")
+            try:
+                return fileinsertion.execute(
+                    str(data.get("source") or ""), int(data.get("grade")),
+                    str(data.get("label") or ""), str(data.get("target") or ""),
+                    assignments)
+            except (OSError, TypeError, ValueError) as exc:
+                raise HTTPException(422, str(exc))
 
     def location_state(drives: list[dict]) -> dict:
         return config.resolve_location(config.load_location(), drives)
@@ -129,7 +174,6 @@ def create_app(
     def protection_state():
         return {"admin": protection.is_admin(), "identity": protection.current_identity(),
                 "file_system": protection.file_system_name(),
-                "password_enabled": protection.password_enabled(),
                 "backups": protection.backups()}
 
     @app.post("/api/protection/plan")
@@ -164,43 +208,31 @@ def create_app(
         return {"backup": item, "backups": protection.backups()}
 
     @app.post("/api/protection/restore/{backup_id}")
-    def protection_restore(backup_id: str, data: dict = Body(default={} )):
-        if protection.password_enabled() and not protection.check_password(str(data.get("password") or "")):
-            raise HTTPException(403, "كلمة مرور الحماية غير صحيحة.")
+    def protection_restore(backup_id: str):
         try:
             item = protection.restore(backup_id)
         except (OSError, ValueError, RuntimeError) as exc:
             raise HTTPException(422, str(exc))
         return {"restored": item, "backups": protection.backups()}
 
-    @app.put("/api/protection/password")
-    def protection_password(data: dict = Body(...)):
-        try:
-            protection.set_password(str(data.get("new_password") or ""),
-                                    str(data.get("old_password") or ""))
-        except ValueError as exc:
-            raise HTTPException(422, str(exc))
-        return {"password_enabled": True}
-
-    @app.delete("/api/protection/password")
-    def protection_password_remove(data: dict = Body(default={} )):
-        try:
-            protection.remove_password(str(data.get("password") or ""))
-        except ValueError as exc:
-            raise HTTPException(403, str(exc))
-        return {"password_enabled": False}
+    @app.delete("/api/protection/history/completed")
+    def protection_clear_completed_history():
+        return protection.clear_completed_backups()
 
     @app.get("/api/project-forms/state")
     def project_forms_state():
         sections = [s for s in load_sections() if int(s.get("grade", 0)) == 12]
+        settings = config.load_settings()
+        customization = projectforms.load_customization()
         return {"sections": [{"grade": s["grade"], "label": s["label"],
                                "students": len(s.get("students", [])),
                                "roster": [{"index": i, "name": st.get("name", "")}
                                           for i, st in enumerate(s.get("students", []))]}
                               for s in sections],
                 "output_directory": projectforms.output_directory(),
-                "settings": config.load_settings(),
-                "customization": projectforms.load_customization()}
+                "settings": settings,
+                "customization": customization,
+                "project_names": projectforms.project_names(int(settings.get("semester", 1)), customization)}
 
     @app.put("/api/project-forms/customization")
     def project_forms_customization_put(data: dict = Body(...)):

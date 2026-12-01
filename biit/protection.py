@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import ctypes
-import hashlib
-import hmac
 import json
-import locale
 import os
 import re
 import secrets
@@ -19,7 +17,14 @@ from pathlib import Path
 from . import config
 
 EVERYONE_SID = "*S-1-1-0"
-PBKDF2_ROUNDS = 310_000
+
+
+class ProtectionCommandError(RuntimeError):
+    """An icacls failure with a hint about whether elevation can fix it."""
+
+    def __init__(self, message: str, *, retry_as_admin: bool = True):
+        super().__init__(message)
+        self.retry_as_admin = retry_as_admin
 
 
 def _store() -> Path:
@@ -106,7 +111,13 @@ def resolve_identity(scope: str, custom: str = "") -> str:
 def validate_folder(value: str) -> Path:
     if os.name != "nt":
         raise ValueError("حماية المجلدات متاحة على Windows فقط.")
-    path = Path(value).expanduser().resolve(strict=True)
+    raw_value = str(value or "").strip().strip('"')
+    if not raw_value:
+        raise ValueError("اختر المجلد المطلوب من زر «استعراض».")
+    try:
+        path = Path(raw_value).expanduser().resolve(strict=True)
+    except FileNotFoundError as exc:
+        raise ValueError("المجلد المحدد غير موجود. أعد اختياره من زر «استعراض»؛ قد يكون المسار محفوظًا بترميز غير صحيح أو تغيّر مكان المجلد.") from exc
     if not path.is_dir():
         raise ValueError("المسار المحدد ليس مجلدًا.")
     if path == Path(path.anchor):
@@ -122,43 +133,37 @@ def validate_folder(value: str) -> Path:
     return path
 
 
-def password_enabled() -> bool:
-    value = config.load_json(_store() / "password.json", {})
-    return bool(value.get("salt") and value.get("hash")) if isinstance(value, dict) else False
-
-
-def set_password(password: str, old_password: str | None = None) -> None:
-    if len(password) < 6:
-        raise ValueError("كلمة المرور يجب أن تتكون من 6 أحرف على الأقل.")
-    path = _store() / "password.json"
-    if path.exists() and not check_password(old_password or ""):
-        raise ValueError("كلمة المرور الحالية غير صحيحة.")
-    salt = secrets.token_bytes(24)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS)
-    config.save_json(path, {"salt": salt.hex(), "hash": digest.hex(), "rounds": PBKDF2_ROUNDS})
-
-
-def check_password(password: str) -> bool:
-    data = config.load_json(_store() / "password.json", {})
-    if not isinstance(data, dict) or not data.get("salt") or not data.get("hash"):
-        return True
-    try:
-        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"),
-                                     bytes.fromhex(data["salt"]),
-                                     int(data.get("rounds", PBKDF2_ROUNDS))).hex()
-    except (ValueError, TypeError):
-        return False
-    return hmac.compare_digest(digest, str(data["hash"]))
-
-
-def remove_password(password: str) -> None:
-    if not check_password(password):
-        raise ValueError("كلمة المرور غير صحيحة.")
-    (_store() / "password.json").unlink(missing_ok=True)
-
-
 def backups() -> list[dict]:
     return list(reversed(_read_manifest()))
+
+
+def clear_completed_backups() -> dict:
+    """Remove restored backup records without touching active recovery points."""
+    items = _read_manifest()
+    completed = [item for item in items if item.get("restored") is True]
+    if not completed:
+        return {"removed_records": 0, "remaining_records": len(items), "cleanup_failures": 0}
+
+    completed_ids = {str(item.get("id") or "") for item in completed}
+    remaining = [item for item in items if str(item.get("id") or "") not in completed_ids]
+    _write_manifest(remaining)
+
+    backup_root = (_store() / "backups").resolve()
+    cleanup_failures = 0
+    for item in completed:
+        raw_backup = str(item.get("backup_file") or "")
+        if not raw_backup:
+            continue
+        try:
+            backup_file = Path(raw_backup).resolve()
+            if backup_file.parent != backup_root or not backup_file.name.startswith("acl_"):
+                cleanup_failures += 1
+                continue
+            backup_file.unlink(missing_ok=True)
+        except OSError:
+            cleanup_failures += 1
+    return {"removed_records": len(completed), "remaining_records": len(remaining),
+            "cleanup_failures": cleanup_failures}
 
 
 def _powershell_quote(value: str) -> str:
@@ -209,6 +214,9 @@ def _elevated_run(job: dict) -> dict:
         return local_result
     local_detail = str(local_result.get("detail") or "تعذّر تعديل صلاحيات المجلد بحساب المستخدم الحالي.")
     result_path.unlink(missing_ok=True)
+    if local_result.get("retry_as_admin") is False:
+        job_path.unlink(missing_ok=True)
+        raise OSError(local_detail)
     if "not recognized" in local_detail.casefold() or "لم يتم التعرف" in local_detail:
         job_path.unlink(missing_ok=True)
         raise OSError(local_detail)
@@ -255,24 +263,119 @@ def _elevated_run(job: dict) -> dict:
         job_path.unlink(missing_ok=True)
         result_path.unlink(missing_ok=True)
     if exit_code.value or not result.get("ok"):
-        detail = result.get("detail") or "فشلت عملية تعديل صلاحيات المجلد."
+        detail = str(result.get("detail") or "فشلت عملية تعديل صلاحيات المجلد.")
+        denied = any(term in (detail + " " + local_detail).casefold() for term in
+                     ("access is denied", "access denied", "تم رفض الوصول"))
+        if denied:
+            recovery = (" لم تنجح الاستعادة التلقائية؛ احتفظ بنسخة الأذونات من سجل النسخ واطلب مساعدة مسؤول الجهاز."
+                        if "تعذّر الرجوع" in detail or "تعذر الرجوع" in detail else
+                        " لم تُطبّق الحماية، وأُعيدت الأذونات السابقة إن كان التعديل قد بدأ.")
+            raise OSError("رفض Windows تعديل أذونات أحد عناصر المجلد حتى بعد محاولة الصلاحيات الإدارية. "
+                          "قد تمنع مزامنة OneDrive أو سياسة الجهاز هذا التغيير. جرّب مجلدًا محليًا على NTFS." + recovery)
         raise OSError(f"{detail} فشل التنفيذ بالحساب الحالي أيضاً: {local_detail}")
     return result
 
 
 def _run_icacls(args: list[str]) -> str:
-    proc = subprocess.run(["icacls", *args], capture_output=True, text=True,
+    command_args = [*args]
+    if "/Q" not in command_args:
+        command_args.append("/Q")
+    proc = subprocess.run(["icacls", *command_args], capture_output=True, text=True,
                           encoding="mbcs", errors="replace", shell=False)
     output = (proc.stdout or "") + (proc.stderr or "")
     if proc.returncode != 0:
-        raise RuntimeError(output.strip() or f"فشل icacls برمز {proc.returncode}.")
+        lowered = output.casefold()
+        if any(term in lowered for term in (
+            "the system cannot find the path specified",
+            "the system cannot find the file specified",
+            "the system cannot find the path",
+        )):
+            raise ProtectionCommandError(
+                "تعذّر حفظ الأذونات لأن Windows لم يعثر على أحد الملفات أو المجلدات داخل المسار. "
+                "قد يكون عنصر نُقل أو أن ملفًا سحابيًا لم يكتمل تنزيله. لم تُطبّق الحماية؛ "
+                "أكمل مزامنة المجلد وتأكد من ثبات محتوياته ثم أعد المحاولة.",
+                retry_as_admin=False,
+            )
+        if "access is denied" in lowered or "access denied" in lowered or "تم رفض الوصول" in output:
+            raise ProtectionCommandError(
+                "رفض Windows تعديل أذونات أحد عناصر المجلد. سيحاول التطبيق طلب صلاحيات المسؤول.",
+                retry_as_admin=True,
+            )
+        raise ProtectionCommandError(
+            "فشل Windows في قراءة أو تعديل أذونات أحد عناصر المجلد. تحقق من صلاحية الحساب ونظام الملفات.",
+            retry_as_admin=True,
+        )
     return output.strip()
+
+
+def _apply_deletion_protection(folder: str, identity: str) -> None:
+    """Deny deletion without denying SYNCHRONIZE (which prevents opening folders)."""
+    script = f"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+try {{
+  $folder = {_powershell_quote(folder)}
+  $identity = {_powershell_quote(identity)}
+  if ($identity.StartsWith('*S-')) {{
+    $sid = [System.Security.Principal.SecurityIdentifier]::new($identity.Substring(1))
+  }} else {{
+    $sid = [System.Security.Principal.NTAccount]::new($identity).Translate([System.Security.Principal.SecurityIdentifier])
+  }}
+  $acl = [System.IO.Directory]::GetAccessControl($folder)
+  $rules = $acl.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier])
+  $sync = [int][System.Security.AccessControl.FileSystemRights]::Synchronize
+  $delete = [int][System.Security.AccessControl.FileSystemRights]::Delete
+  $legacy = @($rules | Where-Object {{
+    $_.IdentityReference.Value -eq $sid.Value -and
+    $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Deny -and
+    (([int]$_.FileSystemRights -band $delete) -ne 0) -and
+    (([int]$_.FileSystemRights -band $sync) -ne 0)
+  }})
+  if ($legacy.Count -gt 0) {{
+    throw 'المجلد يحتوي على قاعدة منع قديمة تحجب فتحه. استعد نسخة الأذونات الأصلية من سجل النسخ أولاً.'
+  }}
+  $rights = [System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles
+  $inheritance = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
+  $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid, $rights, $inheritance, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Deny)
+  $exists = @($rules | Where-Object {{
+    $_.IdentityReference.Value -eq $sid.Value -and
+    $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Deny -and
+    [int]$_.FileSystemRights -eq [int]$rights -and
+    $_.InheritanceFlags -eq $inheritance -and
+    $_.PropagationFlags -eq [System.Security.AccessControl.PropagationFlags]::None
+  }})
+  if ($exists.Count -eq 0) {{
+    [void]$acl.AddAccessRule($rule)
+    [System.IO.Directory]::SetAccessControl($folder, $acl)
+  }}
+}} catch {{
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}}
+"""
+    encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+    proc = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+         "-EncodedCommand", encoded],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), shell=False,
+    )
+    if proc.returncode:
+        detail = (proc.stderr or proc.stdout or "تعذّر تطبيق قاعدة حماية الحذف.").strip()
+        retry_as_admin = not any(term in detail.casefold() for term in ("قاعدة منع قديمة", "not recognized"))
+        raise ProtectionCommandError(detail, retry_as_admin=retry_as_admin)
+
+
+def _restore_acls(folder: str | Path, backup_file: str | Path) -> str:
+    """Restore an icacls /save file relative to the selected folder's parent."""
+    return _run_icacls([str(Path(folder).parent), "/restore", str(backup_file)])
 
 
 def run_helper(job_path: str) -> int:
     """Entry point called by the elevated copy of the app."""
     result_path: Path | None = None
     job: dict = {}
+    backup_ready = False
     try:
         job = json.loads(Path(job_path).read_text(encoding="utf-8"))
         result_path = Path(job["result_path"])
@@ -282,16 +385,15 @@ def run_helper(job_path: str) -> int:
         if operation in {"backup", "lock"}:
             backup_file = Path(job["backup_file"])
             backup_file.parent.mkdir(parents=True, exist_ok=True)
-            _run_icacls([folder, "/save", str(backup_file), "/t", "/c"])
+            _run_icacls([folder, "/save", str(backup_file), "/t"])
+            backup_ready = True
             if operation == "lock":
-                _run_icacls([folder, "/deny", f"{identity}:(CI)(DC)", "/t", "/c"])
-                _run_icacls([folder, "/deny", f"{identity}:(OI)(IO)(D)", "/t", "/c"])
-                _run_icacls([folder, "/grant", f"{identity}:(R,W)", "/t", "/c"])
+                _apply_deletion_protection(folder, identity)
         elif operation == "restore":
             backup_file = Path(job["backup_file"])
             if not backup_file.is_file():
                 raise FileNotFoundError("ملف نسخة الأذونات غير موجود.")
-            _run_icacls([folder, "/restore", str(backup_file), "/c"])
+            _restore_acls(folder, backup_file)
         else:
             raise ValueError("عملية صلاحيات غير معروفة.")
         config.save_json(result_path, {"ok": True})
@@ -299,12 +401,16 @@ def run_helper(job_path: str) -> int:
     except Exception as exc:  # noqa: BLE001
         recovery_note = ""
         try:
-            if job.get("operation") == "lock" and Path(job["backup_file"]).is_file():
-                _run_icacls([str(job["folder"]), "/restore", str(job["backup_file"]), "/c"])
+            if job.get("operation") == "lock" and backup_ready:
+                _restore_acls(job["folder"], job["backup_file"])
+            elif job.get("operation") in {"lock", "backup"}:
+                Path(job["backup_file"]).unlink(missing_ok=True)
         except Exception as recovery_error:  # noqa: BLE001
             recovery_note = f" وتعذّر الرجوع للصلاحيات السابقة: {recovery_error}"
         if result_path:
-            config.save_json(result_path, {"ok": False, "detail": str(exc) + recovery_note})
+            retry_as_admin = getattr(exc, "retry_as_admin", not isinstance(exc, (FileNotFoundError, ValueError)))
+            config.save_json(result_path, {"ok": False, "detail": str(exc) + recovery_note,
+                                           "retry_as_admin": retry_as_admin})
         return 1
 
 
@@ -363,14 +469,16 @@ def choose_folder(title: str = "اختر مجلدًا") -> str | None:
     if os.name != "nt":
         return None
     safe_title = title.replace("'", "''")
-    script = ("Add-Type -AssemblyName System.Windows.Forms; "
+    script = ("$utf8 = [System.Text.UTF8Encoding]::new($false); "
+              "[Console]::OutputEncoding = $utf8; $OutputEncoding = $utf8; "
+              "Add-Type -AssemblyName System.Windows.Forms; "
               "$d=New-Object System.Windows.Forms.FolderBrowserDialog; "
               f"$d.Description='{safe_title}'; $d.ShowNewFolderButton=$false; "
               "if($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) "
               "{[Console]::Write($d.SelectedPath)}")
     proc = subprocess.run(["powershell.exe", "-NoProfile", "-STA", "-Command", script],
                           capture_output=True, text=True,
-                          encoding=locale.getpreferredencoding(False) or "mbcs", errors="replace",
+                          encoding="utf-8", errors="strict",
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if proc.returncode:
         raise OSError(proc.stderr.strip() or "تعذّر فتح نافذة اختيار المجلد.")

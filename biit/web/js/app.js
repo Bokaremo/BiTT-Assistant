@@ -119,6 +119,14 @@
               <button class="btn ghost" data-go="${st.view}">${st.done ? 'تعديل' : 'ابدأ'}</button>
             </li>`).join('')}
         </ol>
+
+        <div class="folder home-updates">
+          <span class="folder-tab">حول والتحديثات</span>
+          <div class="folder-body">
+            <p>الإصدار المثبت: <bdi dir="ltr">${esc(state.version || 'غير معروف')}</bdi>. تحقق من وجود إصدار أحدث ونزّله من داخل التطبيق.</p>
+            <button class="btn ghost" data-go="about">${icon('info')}عرض التحديثات</button>
+          </div>
+        </div>
       </section>`;
   }
 
@@ -1126,10 +1134,10 @@
     const p = protectionState.data;
     main.innerHTML = `<section class="view">
       <header class="view-head"><h1>حماية المجلدات</h1>
-        <p>امنع الحذف العرضي مع إبقاء القراءة والكتابة داخل المجلد. تحفظ الأداة نسخة من صلاحيات NTFS قبل كل تعديل.</p></header>
+        <p>تمنع الحماية حذف محتويات المجلد للحساب المحدد مع إبقاء العمل داخله. تحفظ الأداة نسخة من صلاحيات NTFS قبل كل تعديل.</p></header>
       <div class="notice ${p.admin ? 'ok' : 'warn'}">${icon(p.admin ? 'circle-check' : 'shield')}
         <div><strong>${p.admin ? 'التطبيق يعمل بصلاحيات مسؤول' : 'سيجرب التطبيق صلاحيات الحساب الحالي أولاً'}</strong>
-          <p>إذا لم يسمح Windows للحساب بتعديل الأذونات، سيطلب حساباً مسؤولاً. يلزم أن يكون المجلد على NTFS أو ReFS؛ عدم وجود برنامج حماية لا يغير صلاحيات Windows. نظام قرصك الحالي: ${esc(p.file_system || 'لم يتحدد بعد')}.</p></div></div>
+          <p>إذا لم يسمح Windows للحساب بتعديل الأذونات، سيطلب حساباً مسؤولاً. يلزم أن يكون المجلد على NTFS أو ReFS؛ عدم وجود برنامج حماية لا يغير صلاحيات Windows. «المستخدم الحالي» يعني حساب Windows على هذا الجهاز فقط؛ اختر «كل المستخدمين» للحسابات المحلية كافة، أو حساب نطاق مشتركًا بين أجهزة المدرسة. قد تسمح صلاحيات المجلد الأب بنقل المجلد المستهدف أو حذفه فارغًا، ولا تمنع هذه الميزة مسؤول Windows من تغيير الأذونات. نظام قرصك الحالي: ${esc(p.file_system || 'لم يتحدد بعد')}.</p></div></div>
       <div class="folder"><span class="folder-tab">حماية مجلد</span><div class="folder-body">
         <div class="field"><label for="protect-folder">المجلد المستهدف</label><div class="inline-field">
           <input id="protect-folder" class="text-input ltr" placeholder="اختر مجلدًا أو اكتب مساره" value="${esc(protectionState.folder || protectionState.plan?.folder || '')}">
@@ -1139,30 +1147,25 @@
             <option value="current" ${protectionState.scope === 'current' ? 'selected' : ''}>المستخدم الحالي (${esc(p.identity)})</option><option value="everyone" ${protectionState.scope === 'everyone' ? 'selected' : ''}>كل المستخدمين</option><option value="custom" ${protectionState.scope === 'custom' ? 'selected' : ''}>حساب محدد</option></select></div>
           <div class="field" id="protect-custom-field" ${protectionState.scope === 'custom' ? '' : 'hidden'}><label for="protect-custom">اسم الحساب مثل DOMAIN\\User</label><input id="protect-custom" class="text-input ltr" value="${esc(protectionState.custom)}"></div>
         </div>
-        <div class="actions"><button class="btn ghost" id="protect-plan">${icon('eye')}معاينة الحماية</button>
+        <div class="actions"><button class="btn ghost" id="protect-plan">${icon('eye')}التحقق من الحماية</button>
           <button class="btn" id="protect-backup">${icon('archive')}نسخ الصلاحيات فقط</button></div>
-        ${protectionState.plan ? `<div class="notice warn protection-preview"><div><strong>معاينة العملية</strong>
+        <p class="hint">التحقق يفحص المسار والحساب ونظام الملفات فقط ولا يغيّر الصلاحيات. بعد نجاحه اضغط «طبّق الحماية» لتطبيقها فعليًا. لحماية كل حسابات الجهاز، اختر «كل المستخدمين» قبل التحقق.</p>
+        ${protectionState.plan ? `<div class="notice warn protection-preview"><div><strong>نتيجة التحقق</strong>
           <p>المجلد: <code class="ltr">${esc(protectionState.plan.folder)}</code></p>
           <p>الحساب: <code class="ltr">${esc(protectionState.plan.identity)}</code></p>
           <p>نظام الملفات: <code>${esc(protectionState.plan.file_system || 'غير معروف')}</code></p>
           <p>${esc(protectionState.plan.action)}. يمكنك استعادة الأذونات الأصلية من سجل النسخ أدناه.</p></div>
           <button class="btn" id="protect-apply">${icon('shield')}طبّق الحماية</button></div>` : ''}
       </div></div>
-      <div class="folder"><span class="folder-tab">نسخ الصلاحيات واستعادتها</span><div class="folder-body">
-        <p class="hint">عند تطبيق الحماية تُحفظ نسخة أصلية تلقائيًا. الاستعادة تعيد أذونات المجلد من النسخة المحددة.</p>
+      <div class="folder"><span class="folder-tab">سجل المجلدات المحمية</span><div class="folder-body">
+        <p class="hint">يحتفظ التطبيق بنسخة الأذونات لكل مجلد محمي حتى تتمكن من إيقاف الحماية. يمكنك مسح السجلات المكتملة بعد الاستعادة؛ تبقى سجلات الحماية النشطة محفوظة.</p>
+        <div class="actions"><button class="btn ghost" id="protect-clear-history" ${p.backups.some((b) => b.restored) ? '' : 'disabled'}>${icon('archive')}مسح السجلات المكتملة</button></div>
         ${p.backups.length ? `<div class="protection-backups">${p.backups.map((b) => `<div class="protection-backup">
           <div><strong>${b.locked ? 'حماية' : 'نسخة صلاحيات'}</strong><span class="ltr">${esc(b.folder)}</span>
             <small>${esc(b.identity || '—')} · ${esc(b.created_at)} · ${esc(b.status || 'جاهز')}${b.restored ? ' · تمت الاستعادة' : ''}</small>
             ${b.error ? `<small>${esc(b.error)}</small>` : ''}</div>
-          <button class="btn ghost" data-protect-restore="${esc(b.id)}" ${b.restored || b.status === 'فشل' ? 'disabled' : ''}>استعادة الأذونات</button>
+          <button class="btn ghost" data-protect-restore="${esc(b.id)}" ${b.restored || b.status === 'فشل' ? 'disabled' : ''}>${b.locked ? (b.restored ? 'تم إيقاف الحماية' : 'إيقاف الحماية') : (b.restored ? 'تمت الاستعادة' : 'استعادة الأذونات')}</button>
         </div>`).join('')}</div>` : '<p class="empty">لا توجد نسخ محفوظة بعد.</p>'}
-      </div></div>
-      <div class="folder"><span class="folder-tab">كلمة مرور الاستعادة</span><div class="folder-body">
-        <p class="hint">كلمة مرور اختيارية داخل التطبيق. لا تستبدل حماية حساب Windows أو صلاحيات المسؤول.</p>
-        <div class="row"><div class="field"><label for="protect-old-password">كلمة المرور الحالية ${p.password_enabled ? '' : '(اتركها فارغة عند أول تعيين)'}</label><input id="protect-old-password" type="password" class="text-input"></div>
-          <div class="field"><label for="protect-new-password">كلمة مرور جديدة</label><input id="protect-new-password" type="password" class="text-input" minlength="6"></div></div>
-        <div class="actions"><button class="btn" id="protect-set-password">${icon('shield')}حفظ كلمة المرور</button>
-          ${p.password_enabled ? '<button class="btn ghost" id="protect-remove-password">إزالة كلمة المرور</button>' : ''}</div>
       </div></div>
     </section>`;
   }
@@ -1218,6 +1221,8 @@
     projectFormsState.data = await api('GET', '/api/project-forms/state');
     const d = projectFormsState.data;
     const customization = d.customization;
+    const projectNames = d.project_names || [];
+    const projectNamesMarkup = projectNames.map((name) => `<span>${esc(name)}</span>`).join(' · ');
     if (projectFormsState.groupSize == null) projectFormsState.groupSize = Number(customization.project_form_group_size) || 5;
     const semester = Number(d.settings.semester);
     const semesterName = semester === 1 ? 'الأول' : 'الثاني';
@@ -1257,16 +1262,16 @@
           <select id="project-manual-members" class="select" multiple size="${Math.min(8, Math.max(4, unassignedManual.length))}">${unassignedManual.map((st) => `<option value="${st.index}">${esc(st.name)}</option>`).join('')}</select>
           <p class="help">اختر من طالب إلى 5، ثم أضفهم إلى مجموعة. يُرتب الأعضاء أبجدياً عند تجهيز الاستمارة.</p></div>
           <div class="actions"><button class="btn ghost" id="project-add-manual-group" ${unassignedManual.length ? '' : 'disabled'}>إضافة المحددين إلى مجموعة</button></div>
-          <div class="project-groups">${projectFormsState.manualGroups.map((indices, i) => `<div class="project-group"><strong>المجموعة ${i + 1}</strong><span>${indices.map((index) => esc(currentSection.roster.find((st) => st.index === index)?.name || '')).sort((a,b) => a.localeCompare(b, 'ar')).join('، ')}</span><button class="btn ghost" data-project-remove-group="${i}">إزالة</button></div>`).join('') || '<p class="empty">لم تُنشأ مجموعات بعد.</p>'}</div>
+          <div class="project-groups">${projectFormsState.manualGroups.map((indices, i) => `<div class="project-group"><strong>المجموعة ${i + 1}</strong><div class="project-group-content"><span class="project-group-projects"><b>المشاريع:</b> ${projectNamesMarkup}</span><span><b>الطلبة:</b> ${indices.map((index) => esc(currentSection.roster.find((st) => st.index === index)?.name || '')).sort((a,b) => a.localeCompare(b, 'ar')).join('، ')}</span></div><button class="btn ghost" data-project-remove-group="${i}">إزالة</button></div>`).join('') || '<p class="empty">لم تُنشأ مجموعات بعد.</p>'}</div>
           <p class="help">أضف جميع طلبة الشعبة مرة واحدة فقط قبل المعاينة.</p></div>` : ''}
         <div class="field"><label>مجلد حفظ الملفات</label><div class="inline-field"><input class="text-input ltr" id="project-output" readonly value="${esc(d.output_directory)}" placeholder="اختر مجلدًا للحفظ">
           <button class="btn ghost" id="project-output-browse">${icon('folder')}اختيار مجلد</button></div></div>
         <div class="actions"><button class="btn" id="project-preview">${icon('eye')}معاينة توزيع المجموعات</button>
           ${groups?.length && d.output_directory ? `<button class="btn" id="project-generate">${icon('folder-plus')}إنشاء ${groups.length} استمارة</button>` : ''}</div>
         ${groups ? `<div class="project-groups"><h2>${groups.length} مجموعة · الفصل ${semesterName} · ${esc(year)}</h2>
-          ${groups.map(g => `<div class="project-group"><strong>المجموعة ${g.group}</strong><span>${g.students.map(esc).join('، ')}</span></div>`).join('')}</div>` : ''}
+          ${groups.map(g => `<div class="project-group"><strong>المجموعة ${g.group}</strong><div class="project-group-content"><span class="project-group-projects"><b>المشاريع:</b> ${projectNamesMarkup}</span><span><b>الطلبة:</b> ${g.students.map(esc).join('، ')}</span></div></div>`).join('')}</div>` : ''}
         ${projectFormsState.result ? `<div class="notice ok">${icon('circle-check')}<div><strong>أُنشئت الاستمارات في</strong><code class="ltr">${esc(projectFormsState.result.output_directory)}</code>
-          <ul>${projectFormsState.result.created.map(f => `<li>مجموعة ${f.group}: ${esc(f.students.join('، '))}</li>`).join('')}</ul></div></div>` : ''}
+          <ul>${projectFormsState.result.created.map(f => `<li><strong>المجموعة ${f.group}</strong> — المشاريع: ${projectNamesMarkup} — الطلبة: ${esc(f.students.join('، '))}</li>`).join('')}</ul></div></div>` : ''}
       </div></div>` : `<div class="empty-state">${icon('clipboard-list')}<p>أنشئ شعبة للصف الثاني عشر واستورد قائمتها لبدء تجهيز الاستمارات.</p><button class="btn ghost" data-go="roster">قوائم الطلبة</button></div>`}
     </section>`;
   }
@@ -1290,7 +1295,7 @@
         <div class="card-term"><span>العام الدراسي ${esc(s.academic_year || '')}</span><span>الفصل الدراسي ${semesterName}</span></div></header>
       <h2 class="card-student-name">${esc(student?.name || record.official_name || '')}</h2>
       <div class="student-card-meta"><span>${esc(cardsState.classInfo || 'الصف الثاني عشر')}</span>${cardsState.sectionLabel ? `<span>الشعبة: ${esc(cardsState.sectionLabel)}</span>` : ''}<span>الفصل ${semesterName}</span></div>
-      <table><thead><tr><th>أداة التقويم</th><th>الدرجة</th><th>النهاية العظمى</th></tr></thead><tbody>
+      <table><thead><tr><th>أداة التقويم</th><th>الدرجة</th><th>درجة الأداة</th></tr></thead><tbody>
         ${cardFields.map(([key,label,max]) => `<tr><td>${label}</td><td>${printable ? esc(record.scores[key] ?? '—') : `<input type="number" class="card-score" data-score="${key}" min="0" max="${max}" step="0.5" value="${esc(record.scores[key] ?? '')}" aria-label="${label}">`}</td><td>${max}</td></tr>`).join('')}
       </tbody><tfoot><tr class="card-total"><th>المجموع الكلي</th><th>${total}</th><th>60</th></tr></tfoot></table>
       <footer class="card-teacher"><span>معلم المادة</span><strong>${esc(s.teacher_name || 'اسم المعلم')}</strong></footer>
@@ -1417,9 +1422,12 @@
           <a class="btn" href="https://github.com/Bokaremo/BiTT-Assistant/releases/latest/download/BittAssistant-Setup.exe">${icon('download')}تنزيل نسخة التثبيت</a>
           <a class="btn ghost" href="https://github.com/Bokaremo/BiTT-Assistant/releases/latest/download/BittAssistant-Portable.exe">تنزيل النسخة المحمولة</a>
         </div>`;
-      } else {
+      } else if (comparison === 0) {
         result.className = 'notice ok';
         result.innerHTML = `${icon('circle-check')}<div><strong>التطبيق محدّث</strong><p>الإصدار المثبت <bdi dir="ltr">${esc(state.version)}</bdi> هو أحدث إصدار منشور.</p></div>`;
+      } else {
+        result.className = 'notice warn';
+        result.innerHTML = `${icon('info')}<div><strong>الإصدار المثبت أحدث من المنشور</strong><p>المثبت <bdi dir="ltr">${esc(state.version)}</bdi>، وآخر إصدار منشور <bdi dir="ltr">${esc(latest)}</bdi>.</p></div>`;
       }
     } catch (error) {
       result.className = 'notice bad';
@@ -1517,30 +1525,26 @@
       catch (err) { toast(err.message, true); await viewProtection(); }
       return;
     }
+    if (btn.id === 'protect-clear-history') {
+      const completedCount = (protectionState.data?.backups || []).filter((item) => item.restored).length;
+      if (!completedCount || !confirm(`سيُحذف ${completedCount} سجل مكتمل ونسخه المحفوظة فقط. لن تتأثر المجلدات أو سجلات الحماية النشطة. متابعة؟`)) return;
+      try {
+        const result = await api('DELETE', '/api/protection/history/completed');
+        toast(`تم حذف ${result.removed_records} سجل مكتمل.`);
+        await viewProtection();
+      } catch (err) { toast(err.message, true); }
+      return;
+    }
     const restoreBtn = btn.closest('[data-protect-restore]');
     if (restoreBtn) {
-      const password = document.getElementById('protect-old-password')?.value || '';
-      if (!confirm('ستُعاد صلاحيات المجلد من النسخة المحفوظة. متابعة؟')) return;
+      const record = protectionState.data?.backups?.find((item) => item.id === restoreBtn.dataset.protectRestore);
+      const prompt = record?.locked
+        ? 'سيتم إيقاف الحماية وإعادة الأذونات الأصلية لهذا المجلد. متابعة؟'
+        : 'ستُعاد صلاحيات المجلد من النسخة المحفوظة. متابعة؟';
+      if (!confirm(prompt)) return;
       try {
-        await api('POST', `/api/protection/restore/${encodeURIComponent(restoreBtn.dataset.protectRestore)}`, { password });
+        await api('POST', `/api/protection/restore/${encodeURIComponent(restoreBtn.dataset.protectRestore)}`, {});
         toast('استُعيدت صلاحيات المجلد.'); await viewProtection();
-      } catch (err) { toast(err.message, true); }
-      return;
-    }
-    if (btn.id === 'protect-set-password') {
-      try {
-        await api('PUT', '/api/protection/password', {
-          old_password: document.getElementById('protect-old-password').value,
-          new_password: document.getElementById('protect-new-password').value,
-        });
-        toast('حُفظت كلمة المرور.'); await viewProtection();
-      } catch (err) { toast(err.message, true); }
-      return;
-    }
-    if (btn.id === 'protect-remove-password') {
-      try {
-        await api('DELETE', '/api/protection/password', { password: document.getElementById('protect-old-password').value });
-        toast('أزيلت كلمة المرور.'); await viewProtection();
       } catch (err) { toast(err.message, true); }
       return;
     }

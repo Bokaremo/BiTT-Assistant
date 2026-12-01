@@ -417,15 +417,16 @@ button:disabled { cursor: not-allowed; }
 .protection-backup small { color: var(--muted); }
 .project-groups { margin-top: 22px; }
 .project-groups h2 { font-size: 18px; margin-bottom: 8px; }
-.project-group { display: flex; gap: 16px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.project-group { display: flex; align-items: flex-start; gap: 16px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .project-group strong { min-width: 110px; }
-.project-group span { color: var(--muted); }
+.project-group-content { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.project-group-content span { color: var(--muted); }
+.project-group-projects b, .project-group-content > span > b { color: var(--ink); }
 .project-mode-picker { margin-top: 18px; }
 .project-mode-picker .actions { justify-content: flex-start; margin-top: 8px; }
 .manual-project-groups { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
 .manual-project-groups select[multiple] { min-height: 150px; }
 .manual-project-groups .project-group { align-items: center; }
-.manual-project-groups .project-group span { flex: 1; }
 .transfer-student { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .transfer-student:nth-child(even) { background: var(--pine-100); }
 .transfer-student span { flex: 1; }
@@ -449,14 +450,16 @@ button:disabled { cursor: not-allowed; }
 .student-card-paper .card-student-name { text-align: center; margin: 22px 0 14px; padding: 13px 10px; border-radius: 9px; background: var(--card-pale); color: var(--card-accent); font-size: 24px; }
 .student-card-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 0 0 18px; }
 .student-card-meta span { padding: 5px 11px; border: 1px solid var(--card-pale); border-radius: 99px; background: var(--card-soft); color: var(--card-accent); font-size: 13px; font-weight: 600; }
-.student-card-paper table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid #d5dedb; border-radius: 9px; }
-.student-card-paper th, .student-card-paper td { padding: 10px 12px; border-bottom: 1px solid #d5dedb; text-align: center; }
+.student-card-paper table { width: max-content; max-width: 100%; margin: 0 auto; table-layout: auto; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid #cbd8d4; border-radius: 9px; font-size: 13px; line-height: 1.45; }
+.student-card-paper th, .student-card-paper td { padding: 8px 11px; border-bottom: 1px solid #d5dedb; text-align: center; }
+.student-card-paper th:first-child, .student-card-paper td:first-child { width: auto; text-align: center; white-space: nowrap; }
+.student-card-paper tbody td:first-child { font-size: 15px; font-weight: 700; }
+.student-card-paper th:nth-child(2), .student-card-paper td:nth-child(2), .student-card-paper th:nth-child(3), .student-card-paper td:nth-child(3) { width: 1%; white-space: nowrap; }
 .student-card-paper thead { background: var(--card-accent); color: #fff; }
 .student-card-paper thead th { border-color: #ffffff40; font-weight: 700; }
 .student-card-paper tbody tr:nth-child(even) { background: var(--card-soft); }
-.student-card-paper tbody td:first-child { text-align: right; font-weight: 600; }
-.card-score { width: 70px; padding: 5px; text-align: center; border: 1px solid var(--line); border-radius: 4px; }
-.student-card-paper .card-total { background: var(--card-pale); color: var(--card-accent); font-size: 17px; }
+.card-score { width: min(100%, 62px); padding: 5px 3px; text-align: center; font-family: inherit; font-size: 13px; font-weight: 600; border: 1px solid #b9cbc5; border-radius: 5px; }
+.student-card-paper .card-total { background: var(--card-pale); color: var(--card-accent); font-size: 15px; }
 .student-card-paper tfoot th { border-bottom: 0; }
 .student-card-paper > .card-teacher { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--card-pale); }
 .card-teacher span { color: var(--card-accent); font-size: 13px; font-weight: 700; }

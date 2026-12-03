@@ -501,14 +501,29 @@
     .req-grid { grid-template-columns: 1fr; }
     .hero { grid-template-columns: 1fr; }
   }
-  .download-panel { margin: -20px 0 40px; padding: 18px 20px; background: var(--gold-light); border: 1px solid var(--gold); border-radius: 12px; }
+  .development-banner { display: flex; align-items: flex-start; gap: 14px; margin: -20px 0 18px; padding: 16px 20px; border: 1px solid #d9a333; border-inline-start: 6px solid #bd7612; border-radius: 12px; background: linear-gradient(120deg, #fff4d6, #fffdf8); box-shadow: 0 8px 20px #79530d12; }
+  .development-mark { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #bd7612; color: #fff; font-weight: 700; }
+  .development-banner strong { display: block; margin-bottom: 3px; color: #6a4308; font-size: 16px; }
+  .development-banner p { color: #594b2c; font-size: 13px; }
+  .development-banner a { color: var(--green); font-weight: 700; }
+  .download-panel { margin: 0 0 40px; padding: 18px 20px; background: var(--gold-light); border: 1px solid var(--gold); border-radius: 12px; }
   .download-title { font-weight: 700; margin-bottom: 10px; color: var(--green); }
   .download-actions { display: flex; flex-wrap: wrap; gap: 10px; }
   .download-link { display: inline-block; padding: 10px 16px; border-radius: 8px; background: var(--green); color: var(--white); text-decoration: none; font-weight: 600; }
   .download-link:hover { background: var(--green-light); }
   .download-link.secondary { background: var(--white); color: var(--green); border: 1px solid var(--border); }
   .download-note { margin-top: 10px; color: var(--text-muted); font-size: 12px; }
-  @media (max-width: 860px) { .download-panel { margin-top: -20px; } }
+  @media (max-width: 860px) { .development-banner { margin-top: -20px; } }
+  .contact-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 760px; }
+  .contact-field { display: flex; flex-direction: column; gap: 6px; }
+  .contact-field.full { grid-column: 1 / -1; }
+  .contact-field label { font-weight: 600; color: var(--green); }
+  .contact-field input, .contact-field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: var(--white); color: var(--text); }
+  .contact-field input:focus, .contact-field textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .contact-submit { border: 0; border-radius: 8px; padding: 11px 18px; background: var(--green); color: var(--white); font: inherit; font-weight: 600; cursor: pointer; }
+  .contact-submit:hover { background: var(--green-light); }
+  .contact-email { margin-top: 12px; color: var(--text-muted); font-size: 13px; }
+  @media (max-width: 860px) { .contact-form { grid-template-columns: 1fr; } .contact-field.full { grid-column: auto; } }
 </style>
 </head>
 <body>
@@ -516,7 +531,7 @@
   <aside class="sidebar">
     <div class="sidebar-brand">
       <div class="brand-name">BiTT Assistant</div>
-      <div class="brand-sub">دليل تشغيل النسخة العامة — 0.1.0</div>
+      <div class="brand-sub">دليل تشغيل النسخة العامة — 0.3.1</div>
     </div>
     <div class="nav-section-label">المحتويات</div>
     <a class="nav-link active" href="#overview">نظرة عامة</a>
@@ -527,6 +542,7 @@
     <a class="nav-link" href="#privacy">البيانات والأمان</a>
     <a class="nav-link" href="#faq">أسئلة شائعة</a>
     <a class="nav-link" href="#errors">حل المشكلات</a>
+    <a class="nav-link" href="#contact">تواصل مع المطور</a>
   </aside>
   <main class="main">
     <div class="hero">
@@ -534,8 +550,9 @@
         <div class="hero-title">BiTT Assistant</div>
         <div class="hero-sub">مساعد معلم التقنية لتنظيم مجلدات الطلبة وأعمالهم، وإدارة الشعب والأجهزة والمشاريع وبطاقات التقويم.</div>
       </div>
-      <div class="hero-badge"><span class="hero-badge-num">0.1.0</span><span class="hero-badge-label">نسخة المعلمين</span></div>
+      <div class="hero-badge"><span class="hero-badge-num">0.3.1</span><span class="hero-badge-label">نسخة المعلمين</span></div>
     </div>
+    <aside class="development-banner" aria-label="حالة التطبيق"><span class="development-mark" aria-hidden="true">!</span><div><strong>التطبيق في مرحلة التطوير</strong><p>هذه نسخة تجريبية يجري تحسينها باستمرار. نرحب بملاحظات المعلمين والإبلاغ عن أي إشكاليات عبر <a href="#contact">نموذج التواصل</a>. يرجى وصف خطوات المشكلة وإرفاق لقطة شاشة بعد إخفاء أسماء الطلبة وأي بيانات شخصية.</p></div></aside>
     <div class="download-panel" aria-label="تنزيل التطبيق">
       <div class="download-title">نزّل التطبيق للمعلمين</div>
       <div class="download-actions">
@@ -550,7 +567,7 @@
       <p style="color:var(--text-muted);margin-bottom:14px">تطبيق ويندوز يعمل محليًا لمساعدة معلم تقنية المعلومات في تجهيز قوائم الشعب، توزيع الطلبة على أجهزة المختبر، إنشاء مجلداتهم، وإعداد نماذج العمل والتقارير.</p>
       <div class="callout callout-info"><span>ابدأ من إعدادات التطبيق لتسجيل بيانات المدرسة والعام والفصل الدراسي، ثم حدد موقع إنشاء المجلدات قبل استيراد القوائم.</span></div>
       <div class="req-grid">
-        <div class="req-item"><div><div class="req-label">إنشاء المجلدات</div><div class="req-value">شجرة كاملة أو شعبة واحدة</div></div></div>
+        <div class="req-item"><div><div class="req-label">إنشاء المجلدات</div><div class="req-value">شجرة الأجهزة أو تجميع نهائي مرتب</div></div></div>
         <div class="req-item"><div><div class="req-label">قوائم الطلبة</div><div class="req-value">Excel وPDF المدعوم</div></div></div>
         <div class="req-item"><div><div class="req-label">التشغيل</div><div class="req-value">نسخة تثبيت أو محمولة</div></div></div>
         <div class="req-item"><div><div class="req-label">مكان البيانات</div><div class="req-value">على جهاز المعلم وموقع التخزين المختار</div></div></div>
@@ -585,7 +602,7 @@
         <div class="step"><div class="step-line"><div class="step-dot">3</div></div><div class="step-body"><div class="step-title">استورد قوائم الطلبة</div><div class="step-desc">استورد كشفًا مدعومًا لكل شعبة، أو استخدم الاستيراد الجماعي لقراءة عدة ملفات. راجع جميع الأسماء وصححها قبل الحفظ، بما فيها الأسماء التي لم تظهر عليها ملاحظة مراجعة.</div></div></div>
         <div class="step"><div class="step-line"><div class="step-dot">4</div></div><div class="step-body"><div class="step-title">راجع الصفوف والشعب</div><div class="step-desc">أنشئ الشعب التي تدرسها واربط كل كشف بالشعبة الصحيحة. رمز الشعبة الاختيارية في بعض كشوف الصفين 11 و12 لا يعني وجود شعبة أساسية إضافية؛ راجع التسمية قبل إنشاء المجلدات.</div></div></div>
         <div class="step"><div class="step-line"><div class="step-dot">5</div></div><div class="step-body"><div class="step-title">وزّع الطلبة على أجهزة المختبر</div><div class="step-desc">راجع التوزيع التلقائي، ثم عدّل جهاز الطالب عند الحاجة. احفظ التغييرات قبل إنشاء الشجرة أو تجهيز حزمة النشر.</div></div></div>
-        <div class="step"><div class="step-line"><div class="step-dot">6</div></div><div class="step-body"><div class="step-title">عاين الشجرة ثم أنشئها</div><div class="step-desc">اختر إنشاء الشجرة الشاملة أو شعبة واحدة، افحص العدد والمسار والمجلدات الجديدة والموجودة، ثم نفّذ الإنشاء. بعده يظهر المسار؛ اضغطه لفتح الشجرة في مستكشف الملفات.</div></div></div>
+        <div class="step"><div class="step-line"><div class="step-dot">6</div></div><div class="step-body"><div class="step-title">أنشئ الشجرة أو اجمع الأعمال نهائيًا</div><div class="step-desc">اختر الشجرة الشاملة لتوزيع الأجهزة، أو «المجلدات النهائية للطلبة» لتجميع أعمال كل صف وشعبة في مجلد مستقل. تُرقّم مجلدات الطلبة حسب القائمة وتُنسخ إليها الملفات الموجودة من شجرة الأجهزة دون حذف الأصل أو استبدال ملفات الوجهة. عاين الأعداد والمسار قبل التنفيذ.</div></div></div>
       </div>
       <div class="callout callout-warn"><span>الإنشاء لا يحذف المجلدات الموجودة ولا يستبدل محتوياتها. راجع المعاينة والمسار قبل التنفيذ.</span></div>
     </section>
@@ -595,12 +612,12 @@
       <div class="screens-grid">
         <div class="screen-card"><div class="screen-header"><span class="screen-header-title">قوائم الطلبة والصفوف</span></div><div class="screen-body"><p>استيراد كشوف الشعب وربطها بالصف الصحيح، ثم مراجعة الأسماء والأعداد.</p><ul><li>استيراد ملف واحد أو عدة ملفات</li><li>تصحيح الأسماء وحفظها في بيانات الشعبة</li><li>مراجعة الشعب المحفوظة وتوزيعها</li></ul></div></div>
         <div class="screen-card"><div class="screen-header"><span class="screen-header-title">توزيع الأجهزة</span></div><div class="screen-body"><p>تعيين الأجهزة للطلبة ومراجعة التوزيع قبل إنشاء المجلدات أو نشر الحزمة.</p><ul><li>إعادة التوزيع أو التعديل اليدوي</li><li>إظهار الطلبة الذين لا يملكون جهازًا</li><li>نقل مجلد طالب بين أجهزة الشعبة وتحديث التوزيع المحفوظ؛ الحد الأقصى على الجهاز طالبين</li></ul></div></div>
-        <div class="screen-card"><div class="screen-header"><span class="screen-header-title">إنشاء المجلدات وتخصيص الأيقونات</span></div><div class="screen-body"><p>أنشئ شجرة كل الشعب حسب الأجهزة أو مجلدات شعبة محددة.</p><ul><li>معاينة المسار وعدد المجلدات قبل التنفيذ</li><li>فتح مسار الشجرة بعد الإنشاء</li><li>اختيار أيقونات المجلدات وتطبيقها</li></ul></div></div>
+        <div class="screen-card"><div class="screen-header"><span class="screen-header-title">إنشاء المجلدات وتخصيص الأيقونات</span></div><div class="screen-body"><p>أنشئ شجرة الأجهزة أو مجلدات شعبة محددة، أو اجمع الأعمال في هيكل نهائي مستقل لكل صف وشعبة.</p><ul><li>مجلد رئيسي يحمل رمز الصف والشعبة والفصل والعام الدراسي</li><li>مجلد مستقل لكل طالب، مرقم ومرتب حسب القائمة</li><li>نسخ ملفات العمل من شجرة الأجهزة مع إبقاء الأصل وعدم استبدال ملفات الوجهة</li><li>إنشاء مجلدات الأعمال المعتمدة للصف داخل مجلد الطالب</li><li>معاينة المسارات والأعداد قبل التنفيذ وفتح المجلد النهائي بعده</li><li>اختيار أيقونات المجلدات وتطبيقها</li></ul></div></div>
         <div class="screen-card"><div class="screen-header"><span class="screen-header-title">النشر والتجميع</span></div><div class="screen-body"><p>جهّز حزمة لنسخ مجلدات الطلبة إلى أجهزة المختبر وجمع أعمالهم.</p><ul><li>النشر عبر مجلد شبكة أو فلاش USB</li><li>تشغيل أوامر النشر والتجميع عبر Veyon</li><li>استيراد وارد التجميع ومراجعة الأجهزة التي لم تسلّم</li></ul></div></div>
         <div class="screen-card"><div class="screen-header"><span class="screen-header-title">التقارير والتحليل</span></div><div class="screen-body"><p>التقارير مبنية على الشعب وتوزيع الأجهزة ووارد التجميع المحفوظ.</p><ul><li>دليل توزيع الطلبة على الأجهزة وطباعته</li><li>البحث عن طالب ومساره وجهازه</li><li>تقرير الأجهزة والملفات المستلمة</li></ul></div></div>
         <div class="screen-card"><div class="screen-header"><span class="screen-header-title">تهيئة وأرشفة</span></div><div class="screen-body"><p>الأرشفة تنقل أشجار الصفوف 1–11 إلى مجلد مؤرخ على القرص نفسه، ويبقى الصف 12 في موقعه. عاين قائمة النقل قبل التنفيذ.</p><ul><li>الأرشفة نقل وليست حذفًا</li><li>تهيئة التطبيق تمسح بيانات التطبيق المحلية؛ لا تحذف مجلدات الطلبة</li><li>أنشئ نسخة احتياطية من إعداداتك وقوائمك قبل التهيئة</li></ul></div></div>
-        <div class="screen-card"><div class="screen-header"><span class="screen-header-title">استمارات المشاريع</span></div><div class="screen-body"><p>تُستخدم إعدادات العام والفصل العامة تلقائيًا. الأداة مخصصة للشعب التي تحتاج استمارات مشاريع.</p><ul><li>تخصيص أسماء المشروعات وصيغ الشعبة ورمز المجموعة</li><li>اختيار حجم المجموعة من طالب إلى خمسة</li><li>توزيع أبجدي تلقائي أو تحديد الأعضاء يدويًا؛ يرتب أعضاء كل مجموعة أبجديًا</li><li>معاينة الاستمارات وإنشاء ملفات Excel</li></ul></div></div>
-        <div class="screen-card"><div class="screen-header"><span class="screen-header-title">بطاقة أعمال الطالب</span></div><div class="screen-body"><p>أداة مستقلة تقرأ سجل التقويم بصيغة XLSX وتنشئ بطاقة لكل اسم ودرجة في السجل، دون الحاجة إلى قوائم الطلبة داخل التطبيق.</p><ul><li>معاينة البطاقات وتحرير الدرجات المتاحة</li><li>اختيار نمط بطاقة لكل شعبة</li><li>طباعة البطاقات أو حفظها PDF</li></ul></div></div>
+        <div class="screen-card"><div class="screen-header"><span class="screen-header-title">استمارات المشاريع</span></div><div class="screen-body"><p>تُستخدم إعدادات العام والفصل العامة تلقائيًا. الأداة مخصصة للشعب التي تحتاج استمارات مشاريع.</p><ul><li>تخصيص أسماء المشروعات وصيغ الشعبة ورمز المجموعة</li><li>اختيار حجم المجموعة من طالب إلى خمسة</li><li>توزيع أبجدي تلقائي أو تحديد الأعضاء يدويًا؛ يرتب أعضاء كل مجموعة أبجديًا</li><li>عرض اسمي المشروعين مع رقم كل مجموعة وأعضائها في التوزيع والمعاينة</li><li>إصدار تقرير قابل للطباعة ببطاقة مستقلة لكل طالب توضح مجموعته ومشاريعه، مع فواصل قص لتوزيع البطاقات</li><li>معاينة الاستمارات وإنشاء ملفات Excel</li></ul></div></div>
+        <div class="screen-card"><div class="screen-header"><span class="screen-header-title">بطاقة أعمال الطالب</span></div><div class="screen-body"><p>أداة مستقلة تقرأ سجل التقويم بصيغة XLSX وتنشئ بطاقة لكل اسم ودرجة في السجل، دون الحاجة إلى قوائم الطلبة داخل التطبيق.</p><ul><li>معاينة البطاقات وتحرير الدرجات المتاحة</li><li>اختيار نمط بطاقة لكل شعبة</li><li>جدول بعرض يقارب 75% من مساحة البطاقة، متمركز بهوامش متساوية، مع إبراز أدوات التقويم والمجموع الكلي</li><li>طباعة البطاقات أو حفظها PDF</li></ul></div></div>
         <div class="screen-card" style="grid-column:1/-1"><div class="screen-header"><span class="screen-header-title">حماية المجلدات</span></div><div class="screen-body"><p>تمنع الحماية الحذف العرضي مع الإبقاء على القراءة والكتابة. اختر المجلد والحساب، ابدأ بمعاينة العملية، واحتفظ بنسخة من الأذونات قبل التعديل. تتطلب ميزة الحماية نظام ملفات NTFS أو ReFS؛ وقد يطلب Windows حسابًا مسؤولًا لتغيير الأذونات.</p></div></div>
       </div>
     </section>
@@ -614,7 +631,7 @@
     <section class="section" id="faq">
       <div class="section-header"><div class="section-num">7</div><h2 class="section-title">أسئلة شائعة</h2></div>
       <div class="faq-item" onclick="this.classList.toggle('open')"><div class="faq-q">هل يحتاج المعلم إلى Python أو بناء التطبيق؟</div><div class="faq-a">لا. نزّل ملف التثبيت أو النسخة المحمولة من Releases وشغّله مباشرة. خطوات البناء للمطورين فقط.</div></div>
-      <div class="faq-item" onclick="this.classList.toggle('open')"><div class="faq-q">هل يحذف إنشاء الشجرة مجلدات الطلبة الموجودة؟</div><div class="faq-a">لا. الإنشاء يضيف المجلدات الناقصة ولا يحذف أو يستبدل محتويات المجلد الموجود.</div></div>
+      <div class="faq-item" onclick="this.classList.toggle('open')"><div class="faq-q">هل يحذف التجميع النهائي مجلدات الطلبة الأصلية؟</div><div class="faq-a">لا. ينسخ الملفات الموجودة من شجرة الأجهزة إلى مجلد مستقل ومرقم لكل طالب، ويُبقي المجلدات الأصلية دون تغيير. الملفات الموجودة مسبقًا في الوجهة لا تُستبدل.</div></div>
       <div class="faq-item" onclick="this.classList.toggle('open')"><div class="faq-q">أين أرى الشجرة التي تم إنشاؤها؟</div><div class="faq-a">يظهر مسار الشجرة في شاشة الإنشاء بعد اكتمال العملية. اضغط المسار لفتحه في مستكشف الملفات.</div></div>
       <div class="faq-item" onclick="this.classList.toggle('open')"><div class="faq-q">هل تحتاج بطاقة أعمال الطالب إلى استيراد قوائم التطبيق؟</div><div class="faq-a">لا. تستورد الأداة سجل التقويم XLSX وتستخرج البطاقات من الأسماء والدرجات الموجودة فيه مباشرةً.</div></div>
       <div class="faq-item" onclick="this.classList.toggle('open')"><div class="faq-q">لماذا لم تعمل حماية المجلدات؟</div><div class="faq-a">تحقق من أن القرص NTFS أو ReFS وأن حساب Windows يملك صلاحية تعديل الأذونات. راجع معاينة الحماية وسجل نسخ الأذونات، واستخدم حسابًا مسؤولًا إذا طلب Windows ذلك.</div></div>
@@ -633,9 +650,21 @@
       </tbody></table>
     </section>
 
+    <section class="section" id="contact">
+      <div class="section-header"><div class="section-num">9</div><h2 class="section-title">تواصل مع المطور</h2></div>
+      <div class="callout callout-info"><span>سيُفتح برنامج البريد برسالة جاهزة ولن تُرسل تلقائيًا. للإبلاغ عن مشكلة، أرفق لقطة شاشة يدويًا بعد فتح الرسالة، وأخفِ أسماء الطلبة وأي بيانات شخصية.</span></div>
+      <form class="contact-form" id="guide-contact-form">
+        <div class="contact-field"><label for="contact-name">الاسم</label><input id="contact-name" name="name" autocomplete="name" required></div>
+        <div class="contact-field"><label for="contact-email">بريدك الإلكتروني</label><input id="contact-email" name="email" type="email" autocomplete="email" required></div>
+        <div class="contact-field full"><label for="contact-subject">عنوان الرسالة</label><input id="contact-subject" name="subject" value="تواصل بخصوص BiTT Assistant" required></div>
+        <div class="contact-field full"><label for="contact-message">الرسالة أو وصف المشكلة</label><textarea id="contact-message" name="message" rows="5" required></textarea></div>
+        <div class="contact-field full"><button class="contact-submit" type="submit">إعداد رسالة البريد الإلكتروني</button></div>
+      </form>
+      <p class="contact-email">البريد: <a href="mailto:mahmoud.isma3el@gmail.com">mahmoud.isma3el@gmail.com</a></p>
+    </section>
     <footer class="page-footer">
       <div><div class="footer-brand">BiTT Assistant · مساعد معلم التقنية</div><div style="font-size:11px;color:var(--text-muted);margin-top:4px">تطوير Mahmoud Ismaiel · 2025</div></div>
-      <div class="footer-meta">دليل تشغيل النسخة العامة · 0.1.0<br>Bokaremo IT Tools</div>
+      <div class="footer-meta">دليل تشغيل النسخة العامة · 0.3.1<br>Bokaremo IT Tools</div>
     </footer>
   </main>
 </div>
@@ -644,6 +673,8 @@
   const navLinks=document.querySelectorAll('.nav-link');
   const observer=new IntersectionObserver((entries)=>{entries.forEach(entry=>{if(entry.isIntersecting){navLinks.forEach(l=>l.classList.remove('active'));const active=document.querySelector(`.nav-link[href="#${entry.target.id}"]`);if(active)active.classList.add('active');}});},{rootMargin:'-20% 0px -70% 0px'});
   sections.forEach(s=>observer.observe(s));
+  const contactForm=document.getElementById('guide-contact-form');
+  if(contactForm){contactForm.addEventListener('submit',(event)=>{event.preventDefault();if(!contactForm.reportValidity())return;const form=new FormData(contactForm);const body=[`الاسم: ${form.get('name')}`,`البريد: ${form.get('email')}`,'',String(form.get('message')||'').trim(),'','للإبلاغ عن مشكلة: أرفق لقطة شاشة يدويًا بعد فتح هذه الرسالة.'].join('\n');const subject=encodeURIComponent(String(form.get('subject')||'تواصل بخصوص BiTT Assistant'));window.location.href=`mailto:mahmoud.isma3el@gmail.com?subject=${subject}&body=${encodeURIComponent(body)}`;});}
 </script>
 </body>
 </html>

@@ -66,3 +66,12 @@ def tree_root_folder(semester: int, academic_year: str, lang: str) -> str:
     if lang == "en":
         return f"BiTT_Students_S{semester}_{academic_year}"
     raise ValueError("lang must be ar or en")
+
+
+def final_students_root_folder(lang: str) -> str:
+    """Stable parent for consolidated, roster-ordered student folders."""
+    if lang == "ar":
+        return "مجلدات الطلبة النهائية"
+    if lang == "en":
+        return "BiTT_Final_Student_Folders"
+    raise ValueError("lang must be ar or en")

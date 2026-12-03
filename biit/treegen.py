@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
+import shutil
 from pathlib import Path
 from typing import NamedTuple
 
-from .naming import section_folder, term_folder, tree_root_folder
+from .naming import (final_students_root_folder, section_folder, term_folder,
+                     tree_root_folder)
 from .sections import DeviceSlot, section_slots
 from .roster import Student
 
@@ -42,6 +45,11 @@ class FolderPlan(NamedTuple):
     device_count: int = 0
     # (folder path, icon kind, first value, second value)
     icon_targets: list[tuple[Path, str, int, int]] | None = None
+    # (device-tree student folder, numbered final student folder)
+    student_sources: list[tuple[Path, Path]] | None = None
+    missing_student_sources: int = 0
+    copy_file_count: int = 0
+    existing_file_count: int = 0
 
 
 def _finish_plan(root: Path, dirs: list[Path], total_students: int, mode: str,
@@ -154,6 +162,9 @@ class TreeResult(NamedTuple):
     created: list[Path]
     skipped: list[Path]
     errors: list[tuple[Path, str]]
+    copied_files: int = 0
+    existing_files: int = 0
+    missing_sources: int = 0
 
 
 def execute_tree(plan: FolderPlan) -> TreeResult:
@@ -167,7 +178,146 @@ def execute_tree(plan: FolderPlan) -> TreeResult:
             created.append(directory)
         except OSError as exc:
             errors.append((directory, str(exc)))
-    return TreeResult(created, skipped, errors)
+
+    copied_files = existing_files = missing_sources = 0
+    if plan.student_sources:
+        final_root = plan.root.resolve()
+        for source, destination in plan.student_sources:
+            if not source.is_dir():
+                missing_sources += 1
+                continue
+            try:
+                source_root = source.resolve(strict=True)
+                destination_root = destination.resolve(strict=False)
+                if final_root not in destination_root.parents:
+                    errors.append((destination, "مسار الوجهة خارج مجلد التجميع النهائي."))
+                    continue
+                for item in source_root.rglob("*"):
+                    relative = item.relative_to(source_root)
+                    target = destination_root / relative
+                    if item.is_symlink():
+                        errors.append((item, "تم تجاوز رابط رمزي للحفاظ على أمان مسارات النسخ."))
+                        continue
+                    if not item.is_file():
+                        continue
+                    try:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        if target.exists():
+                            existing_files += 1
+                            continue
+                        shutil.copy2(item, target)
+                        copied_files += 1
+                    except OSError as exc:
+                        errors.append((target, str(exc)))
+            except OSError as exc:
+                errors.append((source, str(exc)))
+    return TreeResult(created, skipped, errors, copied_files, existing_files,
+                      missing_sources)
+
+
+_INVALID_FOLDER_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def numbered_student_folder(index: int, total: int, name: str) -> str:
+    """Use a zero-padded roster ordinal so Explorer sorts students by list order."""
+    width = max(2, len(str(max(total, 1))))
+    safe_name = _INVALID_FOLDER_CHARS.sub("-", " ".join(str(name or "").split()))
+    safe_name = safe_name.rstrip(" .") or "طالب"
+    return f"{index:0{width}d} - {safe_name}"
+
+
+def plan_final_student_tree(location_root: Path, sections: list[dict],
+                            semester: int, academic_year: str,
+                            naming_lang: str, device_count: int,
+                            selected_grade: int | None = None,
+                            selected_label: str | None = None) -> FolderPlan:
+    """Plan a numbered student tree and copy current work without replacing files."""
+    if (selected_grade is None) != (selected_label is None):
+        raise ValueError("اختر الصف والشعبة معًا أو اترك الاختيار على جميع الشعب.")
+    populated = [s for s in sections if s.get("students")]
+    if selected_grade is not None:
+        populated = [s for s in populated
+                     if int(s.get("grade", 0)) == selected_grade
+                     and str(s.get("label") or "") == selected_label]
+        if not populated:
+            raise ValueError("الشعبة المختارة غير موجودة أو لا تحتوي على طلبة.")
+    if not populated:
+        raise ValueError("لا توجد شعب بقوائم طلبة لإنشائها.")
+
+    root = Path(location_root) / final_students_root_folder(naming_lang)
+    source_root = Path(location_root) / tree_root_folder(semester, academic_year, naming_lang)
+    dirs: list[Path] = [root]
+    icons: list[tuple[Path, str, int, int]] = []
+    student_sources: list[tuple[Path, Path]] = []
+    total_students = copy_file_count = existing_file_count = missing_sources = 0
+    grade_section_counts: dict[int, int] = {}
+    for section in sections:
+        grade = int(section.get("grade", 0))
+        grade_section_counts[grade] = grade_section_counts.get(grade, 0) + 1
+
+    for section in sorted(populated,
+                          key=lambda s: (int(s["grade"]), str(s.get("label") or ""))):
+        grade = int(section["grade"])
+        label = str(section["label"])
+        section_name = section_folder(grade, label, semester, academic_year,
+                                      naming_lang, include_label=True)
+        section_dir = root / section_name
+        dirs.append(section_dir)
+        section_no = section_icon_number(label)
+        if section_no:
+            icons.append((section_dir, "section", grade, section_no))
+
+        source_section_name = section_folder(
+            grade, label, semester, academic_year, naming_lang,
+            include_label=grade_section_counts.get(grade, 0) > 1)
+        direct_section_root = Path(location_root) / source_section_name
+        by_name: dict[str, Path] = {}
+        for slot in section_slots(section, device_count):
+            for student in (slot["primary"], slot["secondary"]):
+                if student:
+                    name = str(student.get("name") or "")
+                    by_name[name] = (source_root / device_folder(slot["device_no"])
+                                     / source_section_name / name)
+
+        roster = section.get("students", [])
+        total_students += len(roster)
+        for index, student in enumerate(roster, 1):
+            name = str(student.get("name") or "").strip()
+            if not name:
+                raise ValueError(f"وجد اسم فارغ في قائمة {grade} - {label}.")
+            student_dir = section_dir / numbered_student_folder(index, len(roster), name)
+            _append_student_tree(dirs, student_dir, grade)
+            source = by_name.get(name)
+            if source is None or not source.is_dir():
+                direct_source = direct_section_root / name
+                if direct_source.is_dir():
+                    source = direct_source
+            if source is None:
+                missing_sources += 1
+                continue
+            student_sources.append((source, student_dir))
+            if not source.is_dir():
+                missing_sources += 1
+                continue
+            try:
+                for item in source.rglob("*"):
+                    if item.is_symlink() or not item.is_file():
+                        continue
+                    target = student_dir / item.relative_to(source)
+                    if target.exists():
+                        existing_file_count += 1
+                    else:
+                        copy_file_count += 1
+            except OSError:
+                # Execution reports an actionable error for unreadable sources.
+                pass
+
+    unique_dirs = list(dict.fromkeys(dirs))
+    new_dirs = [path for path in unique_dirs if not path.exists()]
+    existing_dirs = [path for path in unique_dirs if path.exists()]
+    return FolderPlan(root, new_dirs, existing_dirs, total_students, "final",
+                      len(populated), 0, icons, student_sources,
+                      missing_sources, copy_file_count, existing_file_count)
 
 
 def grade_label_ar(grade: int) -> str:

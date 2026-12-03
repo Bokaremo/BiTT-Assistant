@@ -21,7 +21,8 @@ from .sections import (  # explicit – PyInstaller traces this correctly
     find_section, rename_student, save_device_layout, section_slots,
     unseated_count,
 )
-from .treegen import FolderPlan, execute_tree, plan_matrix_tree, plan_tree
+from .treegen import (FolderPlan, execute_tree, plan_final_student_tree,
+                      plan_matrix_tree, plan_tree)
 from . import protection, projectforms, studentcards, transfers
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "testserver"}
@@ -562,8 +563,22 @@ def create_app(
                 settings["academic_year"], settings["naming_lang"],
                 settings["device_count"],
             )
+        if mode == "final":
+            raw_grade = data.get("grade")
+            raw_label = str(data.get("label") or "").strip()
+            if (raw_grade in (None, "")) != (not raw_label):
+                raise HTTPException(422, "اختر الصف والشعبة معًا أو اختر جميع الشعب.")
+            try:
+                selected_grade = int(raw_grade) if raw_grade not in (None, "") else None
+                return plan_final_student_tree(
+                    Path(loc["root"]), load_sections(), settings["semester"],
+                    settings["academic_year"], settings["naming_lang"],
+                    settings["device_count"], selected_grade, raw_label or None,
+                )
+            except ValueError as exc:
+                raise HTTPException(422, str(exc))
         if mode != "section":
-            raise HTTPException(422, "اختر الشجرة الشاملة أو شعبة واحدة.")
+            raise HTTPException(422, "اختر الشجرة الشاملة أو شعبة واحدة أو التجميع النهائي.")
 
         from .roster import Student
         raw_grade = data.get("grade")
@@ -749,6 +764,9 @@ def create_app(
             "mode": plan.mode,
             "section_count": plan.section_count,
             "device_count": plan.device_count,
+            "copy_file_count": plan.copy_file_count,
+            "existing_file_count": plan.existing_file_count,
+            "missing_source_count": plan.missing_student_sources,
         }
 
     @app.get("/api/icons")
@@ -800,6 +818,9 @@ def create_app(
             "icons_applied": len((plan.icon_targets or [])) - len(icon_errors)
                               if bool(data.get("icons")) else 0,
             "icon_errors": icon_errors,
+            "copied_files": result.copied_files,
+            "existing_files": result.existing_files,
+            "missing_sources": result.missing_sources,
         }
 
     @app.post("/api/shutdown")

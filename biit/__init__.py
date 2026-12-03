@@ -1,6 +1,6 @@
 """BiTT Assistant - مساعد معلم التقنية · Bokaremo IT Tools."""
 
-__version__ = "0.2.9"
+__version__ = "0.3.1"
 APP_NAME = "BiTT Assistant"
 APP_NAME_AR = "مساعد معلم التقنية"
 

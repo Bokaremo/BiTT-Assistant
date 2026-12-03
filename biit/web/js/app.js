@@ -733,7 +733,7 @@
   }
 
   // ---------- treegen ----------
-  let treegenState = { plan: null, selectedSection: '', mode: 'matrix', iconsEnabled: false, lastCreated: null };
+  let treegenState = { plan: null, selectedSection: '', selectedFinalSection: '', mode: 'matrix', iconsEnabled: false, lastCreated: null };
 
   async function viewTreegen() {
     const { sections } = await api('GET', '/api/sections');
@@ -767,25 +767,34 @@
     const selOpts = sectionsWithStudents.map((s) =>
       `<option value="${esc(s.grade)}__${esc(s.label)}" ${treegenState.selectedSection === `${s.grade}__${s.label}` ? 'selected' : ''}>${esc(s.grade)} - ${esc(s.label)} (${s.students.length} طالبًا)</option>`
     ).join('');
+    const finalSelOpts = `<option value="">كل الشعب المخزنة</option>${sectionsWithStudents.map((s) => {
+      const value = `${s.grade}__${s.label}`;
+      return `<option value="${esc(value)}" ${treegenState.selectedFinalSection === value ? 'selected' : ''}>${esc(s.grade)} - ${esc(s.label)} (${s.students.length} طالبًا)</option>`;
+    }).join('')}`;
 
     const planHtml = treegenState.plan ? (() => {
       const p = treegenState.plan;
       const previewDirs = p.new_dirs || [];
       const remaining = p.new_count - previewDirs.length;
+      const finalMode = p.mode === 'final';
+      const hasWork = finalMode ? p.new_count > 0 || p.copy_file_count > 0 : p.new_count > 0;
       return `
         <div class="tree-plan folder">
-          <span class="folder-tab">${p.mode === 'matrix' ? 'خطة الشجرة الشاملة' : 'خطة الشعبة'}</span>
+          <span class="folder-tab">${finalMode ? 'خطة التجميع النهائي للطلبة' : p.mode === 'matrix' ? 'خطة الشجرة الشاملة' : 'خطة الشعبة'}</span>
           <div class="folder-body">
             <dl class="folder-meta">
               <div><dt>مجلدات جديدة</dt><dd><span class="ltr">${p.new_count}</span></dd></div>
               <div><dt>موجودة مسبقًا</dt><dd><span class="ltr">${p.existing_count}</span></dd></div>
-              ${p.mode === 'matrix' ? `<div><dt>الشعب</dt><dd><span class="ltr">${p.section_count}</span></dd></div>` : ''}
-              <div><dt>الأجهزة المستخدمة</dt><dd><span class="ltr">${p.device_count}</span></dd></div>
+              ${p.mode === 'matrix' || finalMode ? `<div><dt>الشعب</dt><dd><span class="ltr">${p.section_count}</span></dd></div>` : ''}
+              ${finalMode ? `<div><dt>ملفات جديدة للنسخ</dt><dd><span class="ltr">${p.copy_file_count}</span></dd></div>
+                <div><dt>ملفات موجودة ستبقى كما هي</dt><dd><span class="ltr">${p.existing_file_count}</span></dd></div>
+                <div><dt>طلبة بلا مجلد مصدر</dt><dd><span class="ltr">${p.missing_source_count}</span></dd></div>` : `<div><dt>الأجهزة المستخدمة</dt><dd><span class="ltr">${p.device_count}</span></dd></div>`}
               <div><dt>الطلبة في القوائم</dt><dd><span class="ltr">${p.total_students}</span></dd></div>
               <div><dt>الموقع</dt><dd>${locOk ? driveName(loc) : '<span class="bad">غير محدد</span>'}</dd></div>
             </dl>
+            ${finalMode ? `<div class="notice warn"><div><strong>سيُنسخ العمل إلى شجرة نهائية مستقلة.</strong><p>تبقى شجرة الأجهزة ومجلداتها الأصلية دون نقل أو حذف. لن تُستبدل أي ملفات موجودة في المجلد النهائي، وتُرقّم مجلدات الطلبة حسب ترتيب القائمة. إذا لم يوجد مجلد عمل لطالب، فسيُنشأ مجلده النهائي فارغًا مع الهيكلة المعتمدة.</p></div></div>` : ''}
             <div class="tree-path-row">
-              <span>مسار الشجرة</span>
+              <span>${finalMode ? 'مسار المجلدات النهائية' : 'مسار الشجرة'}</span>
               <button class="tree-path-link" data-open-tree data-path="${esc(p.root)}" title="اضغط لفتح موقع الشجرة">${icon('folder')}${esc(p.root)}</button>
               <small>اضغط على المسار لفتحه في مستكشف الملفات.</small>
             </div>
@@ -795,17 +804,17 @@
             </ul>
             <div class="icon-pick">
               <label class="icon-check"><input id="tree-icons" type="checkbox" ${treegenState.iconsEnabled ? 'checked' : ''}>
-                <span><strong>تطبيق أيقونات الأجهزة والشعب</strong><small>اختياري — تُولّد من أرقامها وتبقى مع المجلد عند نقله.</small></span></label>
+                <span><strong>تطبيق أيقونات المجلدات</strong><small>اختياري — تُولّد من أرقام الأجهزة أو الصفوف والشعب.</small></span></label>
               <div class="generated-icon-samples" aria-label="نماذج الأيقونات">
                 <span class="generated-icon device-sample">PC01</span><span class="sample-caption">مجلد الجهاز</span>
                 <span class="generated-icon section-sample">G12-01</span><span class="sample-caption">مجلد الصف والشعبة</span>
                 <span class="sample-note">تدرج لوني حسب الجهاز أو الصف والشعبة</span>
               </div>
             </div>
-            ${p.new_count === 0 ? `<div class="notice ok">${icon('check-circle-2')}<div>جميع المجلدات موجودة بالفعل. يمكنك تطبيق الأيقونات دون إعادة إنشاء الشجرة.</div></div>` : ''}
+            ${!hasWork ? `<div class="notice ok">${icon('check-circle-2')}<div>${finalMode ? 'اكتملت المجلدات النهائية، ولا توجد ملفات جديدة للنسخ.' : 'جميع المجلدات موجودة بالفعل.'} يمكنك تطبيق الأيقونات عند الحاجة.</div></div>` : ''}
             <div class="actions">
-              ${p.new_count ? `<button class="btn" id="execute-tree">${icon('folder-plus')}إنشاء ${p.new_count} مجلد</button>` : ''}
-              ${p.new_count === 0 && treegenState.iconsEnabled ? `<button class="btn" id="execute-tree">${icon('folder')}تطبيق الأيقونات</button>` : ''}
+              ${hasWork ? `<button class="btn" id="execute-tree">${icon('folder-plus')}${finalMode ? 'إنشاء ونسخ الأعمال' : `إنشاء ${p.new_count} مجلد`}</button>` : ''}
+              ${!hasWork && treegenState.iconsEnabled ? `<button class="btn" id="execute-tree">${icon('folder')}تطبيق الأيقونات</button>` : ''}
               <button class="btn ghost" id="replan-tree">${icon('refresh-cw')}إعادة الفحص</button>
             </div>
           </div>
@@ -816,7 +825,7 @@
       <section class="view">
         <header class="view-head">
           <h1>إنشاء المجلدات</h1>
-          <p>رتّب المجلدات حسب أجهزة المختبر، ثم اجمع تحت كل جهاز شعبه وطلبتها. لن تُحذف المجلدات أو الملفات الموجودة.</p>
+          <p>أنشئ شجرة أجهزة المختبر، أو اجمع أعمال الطلبة في مجلدات نهائية مرتبة حسب القائمة. لا تُحذف الملفات الأصلية.</p>
         </header>
 
         ${!locOk ? `<div class="notice bad">${icon('triangle-alert')}<div><strong>لم يُحدد موقع الإنشاء</strong>
@@ -831,6 +840,8 @@
                 <strong>الشجرة الشاملة</strong><span>كل الشعب المرتبطة، مجمعة حسب الجهاز.</span></button>
               <button class="tree-mode${treegenState.mode === 'section' ? ' active' : ''}" data-tree-mode="section">
                 <strong>شعبة واحدة</strong><span>إنشاء أو استكمال شعبة محددة فقط.</span></button>
+              <button class="tree-mode${treegenState.mode === 'final' ? ' active' : ''}" data-tree-mode="final">
+                <strong>المجلدات النهائية للطلبة</strong><span>مجلد لكل صف وشعبة، وداخله الطلبة مرقمون حسب القائمة مع نسخ أعمالهم الموجودة.</span></button>
             </div>
             ${treegenState.mode === 'section' ? `<div class="field">
               <label for="treegen-section">الشعبة</label>
@@ -840,6 +851,10 @@
                   ${selOpts}
                 </select>
               </div>
+            </div>` : treegenState.mode === 'final' ? `<div class="field">
+              <label for="treegen-final-section">نطاق التجميع</label>
+              <select id="treegen-final-section" class="select">${finalSelOpts}</select>
+              <small class="tree-mode-hint">اختر شعبة واحدة أو اجمع كل الشعب. تُنسخ الملفات من الشجرة الشاملة إن كانت موجودة، وتبقى المصادر كما هي.</small>
             </div>` : `<p class="tree-mode-hint">سيشمل الفحص كل الشعب التي تحتوي على قوائم طلبة، مع احترام توزيع الأجهزة وتعطيل الأجهزة المحفوظ.</p>`}
             <div class="actions"><button class="btn ghost" id="plan-tree" ${locOk ? '' : 'disabled'}>${icon('eye')}فحص الشجرة</button></div>
           </div>
@@ -1234,6 +1249,21 @@
     const options = d.sections.map((s) => `<option value="${s.grade}__${esc(s.label)}" ${projectFormsState.section === `${s.grade}__${s.label}` ? 'selected' : ''}>${s.grade} - ${esc(s.label)} (${s.students} طالبًا)</option>`).join('');
     const groups = projectFormsState.groups;
     const currentSection = d.sections.find((s) => `${s.grade}__${s.label}` === projectFormsState.section);
+    const sectionCode = currentSection
+      ? customization.project_form_section_format.replace(/\{section\}/g, currentSection.label).replace(/\{grade\}/g, String(currentSection.grade))
+      : '';
+    const projectGroupCode = (number) => customization.project_form_group_format
+      .replace(/\{section\}/g, sectionCode)
+      .replace(/\{grade\}/g, String(currentSection?.grade || ''))
+      .replace(/\{group(?::(\d+)d)?\}/g, (_, digits) => String(number).padStart(Number(digits) || 0, '0'));
+    const studentReportCards = groups?.length ? groups.flatMap((group) => group.students.map((student) => `
+      <article class="project-student-ticket">
+        <header><span>بطاقة توزيع المشاريع</span><bdi>${esc(year)} · الفصل ${semesterName}</bdi></header>
+        <h2>${esc(student)}</h2>
+        <div class="project-ticket-meta"><span><b>الشعبة</b>${esc(sectionCode)}</span><span><b>المجموعة</b>${esc(projectGroupCode(group.group))}</span></div>
+        <div class="project-ticket-projects"><strong>مشاريع مجموعتك</strong><ol>${projectNames.map((name, index) => `<li><span>المشروع ${index + 1}</span><b>${esc(name)}</b></li>`).join('')}</ol></div>
+        <footer>احتفظ بهذه البطاقة لمعرفة مجموعتك ومشاريعها</footer>
+      </article>`)).join('') : '';
     const assignedManual = new Set(projectFormsState.manualGroups.flat());
     const unassignedManual = (currentSection?.roster || []).filter((student) => !assignedManual.has(student.index));
     main.innerHTML = `<section class="view">
@@ -1267,11 +1297,14 @@
         <div class="field"><label>مجلد حفظ الملفات</label><div class="inline-field"><input class="text-input ltr" id="project-output" readonly value="${esc(d.output_directory)}" placeholder="اختر مجلدًا للحفظ">
           <button class="btn ghost" id="project-output-browse">${icon('folder')}اختيار مجلد</button></div></div>
         <div class="actions"><button class="btn" id="project-preview">${icon('eye')}معاينة توزيع المجموعات</button>
+          ${groups?.length ? `<button class="btn ghost" id="project-student-report-print">${icon('printer')}إصدار تقرير بطاقات الطلاب</button>` : ''}
           ${groups?.length && d.output_directory ? `<button class="btn" id="project-generate">${icon('folder-plus')}إنشاء ${groups.length} استمارة</button>` : ''}</div>
+        ${groups?.length ? '<p class="help project-report-help">يتضمن التقرير بطاقة مستقلة لكل طالب، توضح اسمه وشعبته ورمز مجموعته والمشاريع المسندة إليها. اطبعه أو احفظه PDF ثم قصّ البطاقات لتوزيعها.</p>' : ''}
         ${groups ? `<div class="project-groups"><h2>${groups.length} مجموعة · الفصل ${semesterName} · ${esc(year)}</h2>
           ${groups.map(g => `<div class="project-group"><strong>المجموعة ${g.group}</strong><div class="project-group-content"><span class="project-group-projects"><b>المشاريع:</b> ${projectNamesMarkup}</span><span><b>الطلبة:</b> ${g.students.map(esc).join('، ')}</span></div></div>`).join('')}</div>` : ''}
         ${projectFormsState.result ? `<div class="notice ok">${icon('circle-check')}<div><strong>أُنشئت الاستمارات في</strong><code class="ltr">${esc(projectFormsState.result.output_directory)}</code>
           <ul>${projectFormsState.result.created.map(f => `<li><strong>المجموعة ${f.group}</strong> — المشاريع: ${projectNamesMarkup} — الطلبة: ${esc(f.students.join('، '))}</li>`).join('')}</ul></div></div>` : ''}
+        ${studentReportCards ? `<div id="project-student-report" aria-label="بطاقات توزيع المشاريع للطلاب">${studentReportCards}</div>` : ''}
       </div></div>` : `<div class="empty-state">${icon('clipboard-list')}<p>أنشئ شعبة للصف الثاني عشر واستورد قائمتها لبدء تجهيز الاستمارات.</p><button class="btn ghost" data-go="roster">قوائم الطلبة</button></div>`}
     </section>`;
   }
@@ -1626,6 +1659,12 @@
       } catch (err) { toast(err.message, true); }
       return;
     }
+    if (btn.id === 'project-student-report-print') {
+      document.body.classList.add('print-project-report');
+      window.addEventListener('afterprint', () => document.body.classList.remove('print-project-report'), { once: true });
+      window.print();
+      return;
+    }
     if (btn.id === 'project-generate') {
       if (!confirm('إنشاء ملفات Excel جديدة دون الكتابة فوق الملفات الموجودة؟')) return;
       const [grade, label] = projectFormsState.section.split('__');
@@ -1827,6 +1866,13 @@
         treegenState.selectedSection = sel.value;
         const [grade, label] = sel.value.split('__');
         Object.assign(request, { grade, label });
+      } else if (treegenState.mode === 'final') {
+        const value = document.getElementById('treegen-final-section')?.value || '';
+        treegenState.selectedFinalSection = value;
+        if (value) {
+          const [grade, label] = value.split('__');
+          Object.assign(request, { grade, label });
+        }
       }
       api('POST', '/api/tree/plan', request)
         .then((plan) => { treegenState.plan = plan; show('treegen', true); })
@@ -1847,13 +1893,19 @@
       if (treegenState.mode === 'section') {
         const [grade, label] = treegenState.selectedSection.split('__');
         Object.assign(request, { grade, label });
+      } else if (treegenState.mode === 'final' && treegenState.selectedFinalSection) {
+        const [grade, label] = treegenState.selectedFinalSection.split('__');
+        Object.assign(request, { grade, label });
       }
       api('POST', '/api/tree/create', request)
         .then((res) => {
           treegenState.plan = null;
           treegenState.lastCreated = { path: res.root };
           const issueCount = (res.errors || []).length + (res.icon_errors || []).length;
-          toast(`أُنشئ ${res.created} مجلدًا، وتُخطّي ${res.skipped}${issueCount ? ` — تعذّر ${issueCount}` : ''}`, issueCount > 0);
+          const summary = treegenState.mode === 'final'
+            ? `أُنشئ ${res.created} مجلدًا، ونُسخ ${res.copied_files || 0} ملف، وأُبقي ${res.existing_files || 0} ملفًا موجودًا دون استبدال`
+            : `أُنشئ ${res.created} مجلدًا، وتُخطّي ${res.skipped}`;
+          toast(`${summary}${res.missing_sources ? ` — لا يوجد مصدر لـ ${res.missing_sources} طالبًا` : ''}${issueCount ? ` — تعذّر ${issueCount}` : ''}`, issueCount > 0);
           show('treegen', true);
         })
         .catch((err) => { btn.disabled = false; toast(err.message, true); });
@@ -1863,6 +1915,9 @@
       const request = { mode: treegenState.mode };
       if (treegenState.mode === 'section') {
         const [grade, label] = treegenState.selectedSection.split('__');
+        Object.assign(request, { grade, label });
+      } else if (treegenState.mode === 'final' && treegenState.selectedFinalSection) {
+        const [grade, label] = treegenState.selectedFinalSection.split('__');
         Object.assign(request, { grade, label });
       }
       api('POST', '/api/tree/plan', request)
@@ -1914,6 +1969,7 @@
         .catch((err) => toast(err.message, true));
     }
     if (e.target.id === 'treegen-section') { treegenState.plan = null; treegenState.selectedSection = e.target.value; }
+    if (e.target.id === 'treegen-final-section') { treegenState.plan = null; treegenState.selectedFinalSection = e.target.value; }
     if (e.target.id === 'tree-icons') {
       treegenState.iconsEnabled = e.target.checked;
       show('treegen', true);
